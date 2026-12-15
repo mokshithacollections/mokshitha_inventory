@@ -94,7 +94,9 @@
                 <div id="addProductForm" class="product-form">
                     <div class="form-group">
                         <label><i class="fas fa-tag"></i> Product Category</label>
-                        <select id="productCategory">
+                        <!-- The sticker's brand name comes from the category, so the
+                             preview refreshes when it changes. -->
+                        <select id="productCategory" onchange="updateBarcodePreview()">
                             <option value="">Select Category</option>
                             <option value="Sarees">Sarees</option>
                             <option value="Dress Pieces">Dress Pieces</option>
@@ -147,15 +149,9 @@
                     <div class="form-group barcode-preview-cell" id="barcodePreviewWrap" style="display:none;">
                         <label><i class="fas fa-barcode"></i> Barcode Preview</label>
                         <div class="barcode-preview">
-                            <div class="barcode-sticker">
-                                <div class="sticker-company" id="companyName"></div>
-                                <svg id="barcodeSvg"></svg>
-                                <div class="sticker-name" id="barcodeLabelName"></div>
-                                <div class="sticker-prices">
-                                    <span class="price-actual">Actual Price: ₹<span id="barcodeActualPrice">0</span></span>
-                                    <span class="price-selling">Selling Price: ₹<span id="barcodeSellingPrice">0</span></span>
-                                </div>
-                            </div>
+                            <!-- Filled by updateBarcodePreview() with the same sticker
+                                 markup the print sheet uses (stickerHtml in home.js). -->
+                            <div class="barcode-sticker" id="stickerPreview"></div>
                             <button type="button" class="btn-secondary print-beside-sticker" onclick="printBarcodeFromForm()">
                                 <i class="fas fa-print"></i> Print
                             </button>

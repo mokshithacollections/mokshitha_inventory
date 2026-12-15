@@ -240,6 +240,203 @@
 		    return CATEGORY_COMPANY[category] || "Mokshitha";
 		}
 
+		// ===== PRODUCT STICKER DESIGN =====
+		// One design, used by BOTH the printed A4 sheet and the on-screen preview,
+		// so the preview is an exact miniature of what prints.
+		//
+		// Every size is a multiple of --u. On the print sheet --u is 1mm; in the
+		// preview it is a few pixels (see .barcode-sticker in home.css). Font
+		// sizes are in mm too (1pt = 0.353mm).
+		//
+		// Layout (63.5 x 33.9 mm label):
+		//   [ lotus | Brand Name ]                black header bar
+		//   ||||||||||||||||||||||||||||||||      CODE128 barcode
+		//          MC200426100034                 product ID
+		//   ------------------------------------
+		//   ACTUAL PRICE:   |  [SELLING PRICE:]   compact price row
+		//      ₹4200 (struck) |     ₹4000
+		//   [    Banarasi Saree (Pink)      ]     black name bar, like the header
+
+		// Lotus mark, white on the black header. Shared by both brands.
+		const STICKER_LOGO_SVG =
+		    '<svg viewBox="0 0 48 32" aria-hidden="true">'
+		  +   '<g fill="#fff">'
+		  +     '<path d="M24 1.5C29.5 7.5 29.5 18 24 26C18.5 18 18.5 7.5 24 1.5Z"/>'
+		  +     '<path d="M22 26.5C14.5 24.5 10.5 16.5 11.5 8.5C17 11 20.5 17 22 26.5Z"/>'
+		  +     '<path d="M26 26.5C33.5 24.5 37.5 16.5 36.5 8.5C31 11 27.5 17 26 26.5Z"/>'
+		  +     '<path d="M21 27.5C12.5 28.5 5 24.5 1.5 17.5C8 16.5 15 19.5 21 27.5Z"/>'
+		  +     '<path d="M27 27.5C35.5 28.5 43 24.5 46.5 17.5C40 16.5 33 19.5 27 27.5Z"/>'
+		  +   '</g>'
+		  +   '<path d="M8 30C16 32 32 32 40 30" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'
+		  + '</svg>';
+
+		const STICKER_CSS = `
+		.mcs-sticker {
+		    position: absolute;
+		    inset: calc(var(--u) * 0.8);
+		    border: calc(var(--u) * 0.35) solid #000;
+		    border-radius: calc(var(--u) * 2.6);
+		    padding: calc(var(--u) * 0.9) calc(var(--u) * 1.3) calc(var(--u) * 0.6);
+		    display: flex; flex-direction: column;
+		    overflow: hidden;
+		    background: #fff; color: #000;
+		    font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+		    text-align: center;
+		    box-sizing: border-box;
+		    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+		}
+		.mcs-sticker * { box-sizing: border-box; }
+		.mcs-head {
+		    flex: 0 0 calc(var(--u) * 5.2);
+		    display: flex; align-items: center;
+		    gap: calc(var(--u) * 1.4);
+		    padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 1.6);
+		    background: #000; color: #fff;
+		    border-radius: calc(var(--u) * 1.6);
+		}
+		.mcs-logo { flex: 0 0 auto; display: flex; width: calc(var(--u) * 6); height: calc(var(--u) * 4.2); }
+		/* Selectors under .mcs-sticker are scoped so generic page rules such as
+		   ".barcode-preview svg { height: auto }" cannot override the design. */
+		.mcs-sticker .mcs-logo svg { width: 100%; height: 100%; max-width: none; }
+		.mcs-sep { flex: 0 0 calc(var(--u) * 0.3); height: calc(var(--u) * 3.4); background: #fff; }
+		/* Brand name in the header bar. */
+		.mcs-brand {
+		    flex: 1 1 auto; min-width: 0;
+		    font-size: calc(var(--u) * 3.1); font-weight: 700; line-height: 1;
+		    letter-spacing: calc(var(--u) * 0.05);
+		    text-align: left;
+		    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+		}
+		/* The SVG is stretched to this box (preserveAspectRatio=none): every bar
+		   scales by the same factor, so the code reads the same. The space left
+		   and right of it is the scanner's quiet zone — keep it. */
+		.mcs-sticker .mcs-bc {
+		    display: block; flex: 0 0 auto; max-width: none;
+		    width: calc(var(--u) * 46); height: calc(var(--u) * 6.4);
+		    margin: calc(var(--u) * 1.0) auto 0;
+		}
+		.mcs-id {
+		    margin-top: calc(var(--u) * 0.5);
+		    font-size: calc(var(--u) * 3.5); font-weight: 800; line-height: 1;
+		    letter-spacing: calc(var(--u) * 0.2);
+		    white-space: nowrap;
+		}
+		/* Compact price row: fixed height, no longer grows to fill the label. */
+		.mcs-prices {
+		    flex: 0 0 auto;
+		    display: flex;
+		    margin-top: calc(var(--u) * 0.8);
+		    padding-top: calc(var(--u) * 0.6);
+		    border-top: calc(var(--u) * 0.3) solid #000;
+		}
+		.mcs-col {
+		    flex: 1 1 0; min-width: 0;
+		    display: flex; flex-direction: column; align-items: center;
+		    gap: calc(var(--u) * 0.35);
+		}
+		.mcs-vsep { flex: 0 0 calc(var(--u) * 0.3); background: #000; margin: calc(var(--u) * 0.2) calc(var(--u) * 1.2) 0; }
+		.mcs-lbl {
+		    font-size: calc(var(--u) * 1.9); font-weight: 800; line-height: 1;
+		    letter-spacing: calc(var(--u) * 0.07);
+		    padding: calc(var(--u) * 0.4) 0;
+		    white-space: nowrap;
+		}
+		.mcs-pill { background: #000; color: #fff; border-radius: calc(var(--u) * 2); padding: calc(var(--u) * 0.4) calc(var(--u) * 1.8); }
+		.mcs-amt { font-weight: 800; line-height: 1; white-space: nowrap; }
+		.mcs-actual  { font-size: calc(var(--u) * 3.4); font-weight: 600; }
+		.mcs-selling { font-size: calc(var(--u) * 4.0); }
+		/* Product name + colour, along the bottom: a black bar matching the
+		   brand header. Takes whatever height is left. */
+		.mcs-name-bar {
+		    flex: 1 1 auto; min-height: 0;
+		    display: flex; align-items: center; justify-content: center;
+		    margin-top: calc(var(--u) * 0.7);
+		    padding: 0 calc(var(--u) * 2);
+		    background: #000; color: #fff;
+		    border-radius: calc(var(--u) * 1.6);
+		}
+		.mcs-name {
+		    display: block; min-width: 0; max-width: 100%;
+		    font-size: calc(var(--u) * 2.6); font-weight: 700; line-height: 1.1;
+		    letter-spacing: calc(var(--u) * 0.05);
+		    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+		}
+		/* Slanted strike-through, as on the design, rather than a flat line-through. */
+		.mcs-strike { position: relative; display: inline-block; }
+		.mcs-strike::after {
+		    content: ''; position: absolute;
+		    left: -6%; right: -6%; top: 52%;
+		    border-top: calc(var(--u) * 0.35) solid #000;
+		    transform: rotate(-9deg);
+		}
+		`;
+
+		// Show the main page's copy of the sticker styles (for the preview).
+		(function () {
+		    const s = document.createElement('style');
+		    s.textContent = STICKER_CSS;
+		    document.head.appendChild(s);
+		})();
+
+		function stickerPrice(n) {
+		    n = Number(n || 0);
+		    return '₹' + (Number.isInteger(n) ? String(n) : n.toFixed(2));
+		}
+
+		// Inner markup of one sticker. The barcode <svg> is filled in afterwards
+		// by renderStickerBarcode().
+		function stickerHtml(id, name, color, actual, selling, brand) {
+		    const esc = s => String(s == null ? '' : s)
+		        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+		    const title = (name || '').trim() + (color ? ' (' + color + ')' : '');
+		    return `
+		        <div class="mcs-sticker">
+		            <div class="mcs-head">
+		                <span class="mcs-logo">${STICKER_LOGO_SVG}</span>
+		                <span class="mcs-sep"></span>
+		                <span class="mcs-brand">${esc(brand)}</span>
+		            </div>
+		            <svg class="mcs-bc"></svg>
+		            <div class="mcs-id">${esc(id)}</div>
+		            <div class="mcs-prices">
+		                <div class="mcs-col">
+		                    <div class="mcs-lbl">ACTUAL PRICE:</div>
+		                    <div class="mcs-amt mcs-actual"><span class="mcs-strike">${stickerPrice(actual)}</span></div>
+		                </div>
+		                <div class="mcs-vsep"></div>
+		                <div class="mcs-col">
+		                    <div class="mcs-lbl mcs-pill">SELLING PRICE:</div>
+		                    <div class="mcs-amt mcs-selling">${stickerPrice(selling)}</div>
+		                </div>
+		            </div>
+		            <div class="mcs-name-bar"><span class="mcs-name">${esc(title)}</span></div>
+		        </div>`;
+		}
+
+		// The two helpers below also run inside the print window, which gets
+		// them as source text (fn.toString()) — so they must stay self-contained.
+
+		// Draws the barcode. The ID is printed as HTML text (.mcs-id) in a bold
+		// font, so JsBarcode's own text is switched off.
+		function renderStickerBarcode(svg, id) {
+		    JsBarcode(svg, id, { format: 'CODE128', width: 2, height: 60, margin: 0, displayValue: false });
+		    svg.setAttribute('preserveAspectRatio', 'none');
+		}
+
+		// Long product names (and brand names) shrink to fit their line, down
+		// to 65%, before falling back to an ellipsis.
+		function fitStickerNames(root) {
+		    root.querySelectorAll('.mcs-name, .mcs-brand').forEach(function (el) {
+		        el.style.fontSize = '';
+		        var px = parseFloat(getComputedStyle(el).fontSize);
+		        var min = px * 0.65;
+		        while (el.scrollWidth > el.clientWidth + 0.5 && px > min) {
+		            px *= 0.95;
+		            el.style.fontSize = px + 'px';
+		        }
+		    });
+		}
+
 		function generateProductId() {
 
 		    const category = document.getElementById('productCategory').value;
@@ -272,8 +469,8 @@
 		    const name = document.getElementById('productName').value.trim();
 		    const color = document.getElementById('productColor').value.trim();
 		    const category = document.getElementById('productCategory').value;
-		    const actual = document.getElementById('actualPrice').value || '0';
-		    const selling = document.getElementById('sellingPrice').value || '0';
+		    const actual = parseFloat(document.getElementById('actualPrice').value) || 0;
+		    const selling = parseFloat(document.getElementById('sellingPrice').value) || 0;
 		    const wrap = document.getElementById('barcodePreviewWrap');
 
 		    if (!id) {
@@ -283,24 +480,15 @@
 
 		    wrap.style.display = 'block';
 
+		    // Same markup and styles as the printed sticker, at screen scale.
+		    const box = document.getElementById('stickerPreview');
+		    box.innerHTML = stickerHtml(id, name, color, actual, selling, companyNameFor(category));
 		    try {
-		        JsBarcode("#barcodeSvg", id, {
-		            format: "CODE128",
-		            width: 1.6,
-		            height: 40,
-		            fontSize: 11,
-		            displayValue: true,
-		            margin: 2
-		        });
+		        renderStickerBarcode(box.querySelector('.mcs-bc'), id);
 		    } catch (e) {
 		        console.error("Barcode render failed:", e);
 		    }
-
-		    document.getElementById('companyName').textContent = companyNameFor(category);
-		    document.getElementById('barcodeLabelName').textContent =
-		        (name || '') + (color ? ' - ' + color : '');
-		    document.getElementById('barcodeActualPrice').textContent = actual;
-		    document.getElementById('barcodeSellingPrice').textContent = selling;
+		    fitStickerNames(box);
 		}
 
 		// Wrapper for the preview's Print button
@@ -338,7 +526,6 @@
 		        }
 		    }
 
-		    const company  = companyNameFor(extras.category);
 		    const color    = (extras.color || '').trim();
 		    const actual   = Number(extras.actualPrice || 0);
 		    const selling  = Number(extras.sellingPrice || 0);
@@ -347,20 +534,11 @@
 		    const esc = s => String(s == null ? '' : s)
 		        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-		    const stickerHtml = `
-		        <div class="sticker">
-		            <div class="barcode-wrap"><svg class="bc"></svg></div>
-		            <div class="pname">${esc(safeName)}${color ? ' \u2014 ' + esc(color) : ''}</div>
-		            <div class="prices">
-		                <div class="mrp"> ACTUAL PRICE: \u20B9${actual}</div>
-		                <div class="sp"><span class="tag">Selling Price: </span> \u20B9${selling}</div>
-		            </div>
-		        </div>
-		    `;
+		    const oneSticker = stickerHtml(id, safeName, color, actual, selling, companyNameFor(extras.category));
 		    const cellsHtml = Array.from({ length: 24 }, (_, i) => {
 		        const row = Math.floor(i / 3) + 1;
 		        const col = (i % 3) + 1;
-		        return `<div class="cell" data-idx="${i}" data-pos="R${row}C${col}">${stickerHtml}</div>`;
+		        return `<div class="cell" data-idx="${i}" data-pos="R${row}C${col}">${oneSticker}</div>`;
 		    }).join('');
 
 		    const win = window.open('', '_blank', 'width=900,height=1050');
@@ -392,49 +570,14 @@
 		    .cell {
 		        width: 63.5mm; height: 33.9mm;
 		        position: relative;
+		        --u: 1mm;              /* sticker design units = real millimetres */
 		    }
 
 		    /* Empty (skipped) cells: hide content, keep slot */
-		    .cell.empty .sticker { visibility: hidden; }
+		    .cell.empty .mcs-sticker { visibility: hidden; }
 
-		    .sticker {
-		        width: 100%; height: 100%;
-		        padding: 3mm 2mm;
-		        display: flex; flex-direction: column;
-		        justify-content: space-between; text-align: center;
-		        overflow: hidden;
-		    }
-
-		    .barcode-wrap { margin: 0; line-height: 0; }
-		    .barcode-wrap svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
-		    .pname {
-		        font-family: 'Helvetica', 'Arial', sans-serif;
-		        font-size: 8pt; font-weight: 600; color: #222;
-		        line-height: 1.1; letter-spacing: 0.1pt;
-		        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-		    }
-		    .prices {
-		        display: flex; flex-direction: column; align-items: center;
-		        gap: 1mm;
-		        font-family: 'Helvetica', 'Arial', sans-serif;
-		        line-height: 1.05;
-		    }
-		    .prices .mrp {
-		        font-size: 8pt;
-		        color: #555;
-		        font-weight: 500;
-		    }
-		    .prices .sp {
-		        font-size: 10pt;
-		        color: #000;
-		        font-weight: 500;
-		        letter-spacing: 0.2pt;
-		    }
-		    .prices .sp .tag {
-		        font-size: 8pt; font-weight: 600; color: #444;
-		        letter-spacing: 0.3pt; margin-right: 0.6mm;
-		        text-transform: uppercase;
-		    }
+		    /* Sticker design — shared with the on-screen preview (STICKER_CSS). */
+		    ${STICKER_CSS}
 
 		    /* ===== ON-SCREEN PICKER (print-hidden) ===== */
 		    @media screen {
@@ -546,13 +689,15 @@
 		    <script>
 		        const PRODUCT_ID = ${JSON.stringify(id)};
 
+		        // Same helpers as the preview (copied in from home.js as source).
+		        ${renderStickerBarcode.toString()}
+		        ${fitStickerNames.toString()}
+
 		        // Render all 24 SVG barcodes once
-		        document.querySelectorAll('.bc').forEach(function (svg) {
-		            JsBarcode(svg, PRODUCT_ID, {
-		                format: "CODE128", width: 1, height: 25, fontSize: 7,
-		                displayValue: true, margin: 0, textMargin: 1
-		            });
+		        document.querySelectorAll('.mcs-bc').forEach(function (svg) {
+		            renderStickerBarcode(svg, PRODUCT_ID);
 		        });
+		        fitStickerNames(document);
 
 		        const rowInput = document.getElementById('startRow');
 		        const colInput = document.getElementById('startCol');
@@ -754,7 +899,9 @@
 		                format: "CODE128",
 		                width: 1.3,
 		                height: 30,
-		                fontSize: 10,
+		                // Product ID under the bars. Bold to match the sticker.
+		                fontSize: 14,
+		                fontOptions: "bold",
 		                displayValue: true,
 		                margin: 2
 		            });

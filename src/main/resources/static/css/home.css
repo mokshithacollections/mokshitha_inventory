@@ -857,72 +857,18 @@
     padding: 12px 28px;
 }
 
-/* On-screen preview of the printable sticker — tight, elegant boutique look */
+/* On-screen preview of the printable sticker. It is the label "paper"
+   (63.5 x 33.9 units); the sticker inside is drawn by STICKER_CSS in home.js,
+   the same styles the print sheet uses. --u is the size of 1mm on screen. */
 .barcode-sticker {
-    width: 280px;          /* approx 50mm visual width */
-    height: 160px;         /* approx 38mm visual height */
-    background: #fff;
-    border: 1px solid #d9dde2;
-    border-radius: 3px;
-    padding: 6px 9px;
-    display: flex;
-    flex-direction: column;
-	justify-content: space-between;
-    text-align: center;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
-    font-family: 'Inter', sans-serif;
+    --u: 4.4px;
+    flex: 0 0 auto;
+    width: calc(var(--u) * 63.5);
+    height: calc(var(--u) * 33.9);
     position: relative;
-}
-
-.barcode-sticker .sticker-company {
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.3px;
-    color: #1a1a1a;
-    line-height: 1;
-    padding: 8px;
-    border-bottom: 1px solid #bbb;
-    width: 100%;
-    margin: 0 auto;
-}
-
-.barcode-sticker svg {
-    display: block;
-    margin: 0 auto;
-    max-width: 100%;
-    height: auto;
-}
-
-.barcode-sticker .sticker-name {
-    font-family: Helvetica, Arial, sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-    color: #222;
-    line-height: 1.1;
-    letter-spacing: 0.2px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    padding: 0 2px;
-}
-
-.barcode-sticker .sticker-prices {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    font-family: Helvetica, Arial, sans-serif;
-    font-size: 11px;
-    padding: 0 2px;
-}
-.barcode-sticker .price-actual {
-    color: #777;
-    /*text-decoration: line-through;*/
-    font-weight: 500;
-}
-.barcode-sticker .price-selling {
-    color: #111;
-    font-weight: 700;
+    background: #fff;
+    border-radius: 4px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.10);
 }
 
 /* ===== FINAL-ROW LAYOUT: Barcode preview (cols 1-2) + Add Product (col 3) ===== */
