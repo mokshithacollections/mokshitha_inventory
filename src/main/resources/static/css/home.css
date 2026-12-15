@@ -808,6 +808,12 @@
     margin-left: auto;
 }
 
+/* Camera + Add sit together on the right. Only the first of the pair takes
+   the auto margin — with two, the free space would be split between them. */
+.selling-item .scan-camera-btn + .scan-add-btn {
+    margin-left: 0;
+}
+
 /* Fixed rather than a percentage: the wrapper is now auto-sized, so a
    percentage width would leave trailing dead space inside it. */
 #productQuantity {
@@ -1960,4 +1966,48 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
+}
+
+/* ===== CAMERA BARCODE SCANNER DIALOG =====
+   Reuses the .analysis-gate overlay and card; only wider, to fit the video. */
+.analysis-gate-card.camera-scan-card {
+    width: 480px;
+    padding: 24px;
+}
+.camera-scan-card h3 i {
+    color: #6c5ce7;
+    margin-right: 6px;
+}
+.camera-scan-card > p {
+    margin-bottom: 14px;
+}
+.camera-scan-viewport {
+    width: 100%;
+    min-height: 220px;
+    background: #111827;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+}
+/* The library sizes the <video> inline; keep it inside the rounded box. */
+.camera-scan-viewport video {
+    display: block;
+    width: 100% !important;
+    height: auto !important;
+}
+.camera-scan-status {
+    margin-top: 12px;
+    min-height: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #4b5563;
+    overflow-wrap: anywhere;
+}
+.camera-scan-status.ok  { color: #059669; }
+.camera-scan-status.err { color: #dc2626; }
+.camera-scan-count {
+    margin-top: 4px;
+    min-height: 16px;
+    font-size: 12.5px;
+    color: #6b7280;
 }

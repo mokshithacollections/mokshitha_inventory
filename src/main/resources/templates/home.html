@@ -453,12 +453,20 @@
 						    <select id="billingOn">
 						        <option value="">Select Billing</option>
 						        <option selected value="General">General</option>
-						        <option value="Offer">Offer</option>
+						        <!-- Value stays "Offer" so existing bills and reports keep
+						             matching; only the label gains the (%) for clarity. -->
+						        <option value="Offer">Offer (%)</option>
+						        <option value="Offer (₹)">Offer (₹)</option>
 						    </select>
 						</div>
 
 						<div class="info-item">
-						    <span class="label">Discount (%)</span>
+						    <span class="label" id="discountLabel">Discount (%)</span>
+						    <!-- Flat-amount box. Kept in the DOM alongside the percentage
+						         dropdown and toggled, rather than rebuilding the element —
+						         #discount is referenced in several places. -->
+						    <input type="number" id="discountFlat" placeholder="Amount off"
+						           min="1" step="0.01" inputmode="decimal" style="display:none;">
 						    <select id="discount" disabled>
 						        <option value="">Select Discount</option>
 						        <option value="5">5%</option>
@@ -547,6 +555,12 @@
 	                            <input type="number" id="productQuantity" placeholder="Qty" min="1" value="1"
 	                                   inputmode="numeric" enterkeyhint="done">
 							</div>
+							<!-- Third way in, beside the hand scanner and typing: read the
+							     barcode with the device camera. Opens #cameraScanModal. -->
+							<button type="button" class="btn-secondary scan-add-btn scan-camera-btn"
+							        onclick="openCameraScanner()" title="Scan the barcode with the camera">
+								<i class="fas fa-camera"></i> Camera
+							</button>
 							<!-- The Return/Exchange screen has always had this button; billing did
 							     not, so the keyboard's Enter was the ONLY way to add an item. -->
 							<button type="button" class="btn-secondary scan-add-btn" onclick="doScanAddToBill()">
@@ -559,12 +573,13 @@
                             <table id="billTable">
                                 <thead>
                                     <tr>
-										<th>Bill Type</th>
                                         <th>Product</th>
                                         <th>Color</th>
-										<th>Discount</th>
+										<th>Base Price</th>
+										<th>Bill Type</th>
 										<th>Applied On</th>
-                                        <th>Price</th>
+										<th>Discount</th>
+                                        <th>Unit Price</th>
 										<th>Quantity</th>
                                         <th>Total</th>
 										<th>Action</th>
@@ -575,8 +590,10 @@
                                 </tbody>
                                 <tfoot>
                                     <tr>
-                                        <td colspan="7" style="text-align: right;"><strong>Total:</strong></td>
+                                        <!-- 10 columns: 8 spanned + Total + the empty Action cell -->
+                                        <td colspan="8" style="text-align: right;"><strong>Total:</strong></td>
                                         <td><strong id="billTotal">₹0</strong></td>
+                                        <td></td>
                                     </tr>
                                 </tfoot>
                             </table>
@@ -946,6 +963,27 @@
                <button class="btn-secondary" onclick="closePurchasesGate()">Cancel</button>
                <button class="btn-primary" onclick="submitPurchasesPassword()">
                    <i class="fas fa-unlock"></i> Unlock
+               </button>
+           </div>
+       </div>
+   </div>
+
+	<!-- Camera barcode scanner (Generate Bill). Stays open so several items can
+	     be scanned in a row; every recognised barcode is added to the bill.
+	     The scanning library is only downloaded the first time this opens. -->
+   <div id="cameraScanModal" class="analysis-gate" style="display:none;">
+       <div class="analysis-gate-card camera-scan-card">
+           <h3><i class="fas fa-camera"></i> Scan with Camera</h3>
+           <p>Hold the product's barcode inside the box. Each scan is added to the bill.</p>
+           <div id="cameraScanViewport" class="camera-scan-viewport"></div>
+           <div id="cameraScanStatus" class="camera-scan-status" aria-live="polite"></div>
+           <div id="cameraScanCount" class="camera-scan-count"></div>
+           <div class="gate-buttons">
+               <button class="btn-secondary" id="cameraSwitchBtn" onclick="switchScanCamera()" style="display:none;">
+                   <i class="fas fa-sync-alt"></i> Switch Camera
+               </button>
+               <button class="btn-primary" onclick="closeCameraScanner()">
+                   <i class="fas fa-check"></i> Done
                </button>
            </div>
        </div>

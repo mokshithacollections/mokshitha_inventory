@@ -84,6 +84,11 @@ public class InvoiceService {
             item.setColor(itemDTO.getColor());
             item.setDiscount(itemDTO.getDiscount());
             item.setAppliedOn(itemDTO.getAppliedOn());
+            // Falls back to the charged price when the caller did not supply one
+            // (e.g. an exchange line, which is never discounted).
+            item.setBasePrice(itemDTO.getBasePrice() != null
+                            ? itemDTO.getBasePrice()
+                            : itemDTO.getPrice());
             item.setPrice(itemDTO.getPrice());
             item.setQuantity(itemDTO.getQuantity());
 

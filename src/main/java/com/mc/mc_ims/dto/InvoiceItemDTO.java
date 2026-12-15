@@ -21,6 +21,9 @@ public class InvoiceItemDTO {
     private String discount;
     private String appliedOn;
 
+    /** Price this line was discounted FROM (actual or selling, per appliedOn). */
+    private BigDecimal basePrice;
+
     @NotNull
     private BigDecimal price;
 

@@ -973,23 +973,107 @@
 		    ).join('');
 		}
 		
+		// Billing On value that means "flat rupee discount". Kept in one place
+		// because it is compared in several spots.
+		const FLAT_MODE = "Offer (₹)";
+
 		const billingOn = document.getElementById("billingOn");
 	    const discount = document.getElementById("discount");
 	    const appliedOn = document.getElementById("appliedOn");
 
-	    billingOn.addEventListener("change", function () {
-	        if (this.value === "Offer") {
-	            discount.disabled = false;
-	            appliedOn.disabled = false;
-	        } else {
-	            discount.disabled = true;
-	            appliedOn.disabled = true;
+	    // ---- Flat discount: live validation -------------------------------
+	    // The cashier should see the problem while typing, not only after
+	    // tapping Add.
+	    function clearFlatDiscountWarning() {
+	        const el = document.getElementById("discountFlat");
+	        if (el) el.style.borderColor = "";
+	    }
 
-	            // Optional: Reset values when disabled
-	            discount.value = "";
-	            appliedOn.value = "";
-	        }
-	    });
+	    function markFlatDiscountInvalid() {
+	        const el = document.getElementById("discountFlat");
+	        if (el) el.style.borderColor = "#dc2626";
+	    }
+
+	    /**
+	     * Render a discount for display and for storage.
+	     *
+	     * A percentage is held as a bare number ("20") and needs the % appended;
+	     * a flat amount is already "₹200.00" and must be left alone, or it would
+	     * be written to the invoice as "₹200.00%".
+	     */
+	    function formatDiscount(value) {
+	        const s = String(value == null ? '0' : value);
+	        return s.indexOf("₹") === 0 ? s : s + "%";
+	    }
+
+	    /**
+	     * Billing type for display.
+	     *
+	     * Percentage offers are STORED as plain "Offer" — that is what every
+	     * historical bill already contains, and they were all percentage
+	     * discounts. Relabelling at display time keeps old and new bills reading
+	     * the same; changing the stored value would leave older bills showing
+	     * "Offer" next to newer ones showing "Offer (%)".
+	     */
+	    function formatBillingType(value) {
+	        return value === 'Offer' ? 'Offer (%)' : (value || '');
+	    }
+
+	    /**
+	     * Base unit price a discount is taken off, honouring Applied On.
+	     * Returns null when Applied On has not been chosen yet.
+	     */
+	    function discountBasePrice(product) {
+	        const applied = document.getElementById("appliedOn").value;
+	        if (!applied) return null;
+	        return applied === "Actual Price" ? product.actualPrice : product.sellingPrice;
+	    }
+
+	    // Billing On drives which discount control is shown:
+	    //   General    -> neither (no discount)
+	    //   Offer      -> percentage dropdown,  label "Discount (%)"
+	    //   Offer (₹)  -> flat amount textbox,  label "Discount (₹)"
+	    // Applied On stays active for both Offer modes, because a flat ₹200 off
+	    // the actual price is not the same as ₹200 off the selling price.
+	    function applyBillingMode() {
+	        const mode       = billingOn.value;
+	        const flatInput  = document.getElementById("discountFlat");
+	        const label      = document.getElementById("discountLabel");
+	        const isFlat     = mode === FLAT_MODE;
+	        const isOffer    = mode === "Offer" || isFlat;
+
+	        label.textContent = isFlat ? "Discount (₹)" : "Discount (%)";
+
+	        discount.style.display  = isFlat ? "none" : "";
+	        flatInput.style.display = isFlat ? "" : "none";
+
+	        discount.disabled   = !isOffer || isFlat;
+	        flatInput.disabled  = !isFlat;
+	        appliedOn.disabled  = !isOffer;
+
+	        // Clear whatever is no longer in use so a stale value cannot be
+	        // picked up by the next item added to the bill.
+	        if (!isOffer) { discount.value = ""; flatInput.value = ""; appliedOn.value = ""; }
+	        else if (isFlat) discount.value = "";
+	        else flatInput.value = "";
+
+	        clearFlatDiscountWarning();
+	    }
+
+	    billingOn.addEventListener("change", applyBillingMode);
+	    applyBillingMode();   // also run on load, so a pre-selected mode is honoured
+
+	    // Live feedback while typing. Only the lower bound can be checked here —
+	    // the upper bound is the product's price, and no product is chosen until
+	    // Add is pressed, so that check lives in addToBill().
+	    const discountFlatInput = document.getElementById("discountFlat");
+	    if (discountFlatInput) {
+	        discountFlatInput.addEventListener("input", function () {
+	            const v = parseFloat(this.value);
+	            if (this.value !== "" && (isNaN(v) || v < 1)) markFlatDiscountInvalid();
+	            else clearFlatDiscountWarning();
+	        });
+	    }
 
         // Add to Bill
         function addToBill() {
@@ -1018,28 +1102,77 @@
             }
             
 			let finalPrice = product.sellingPrice; // default
-			
-			if (billingOn === "Offer") {
+			let discountLabel = '0';
 
-		        if (!discountPercent || !appliedOn) {
-		            showNotification("Please select discount and applied price type", 'error');
+			if (billingOn === "Offer" || billingOn === FLAT_MODE) {
+
+		        if (!appliedOn) {
+		            showNotification("Please select the applied price type", 'error');
 		            return;
 		        }
 
-		        let basePrice = 0;
+		        const basePrice = appliedOn === "Actual Price"
+		                        ? product.actualPrice
+		                        : product.sellingPrice;
 
-		        if (appliedOn === "Actual Price") {
-		            basePrice = product.actualPrice;   // Make sure this exists
+		        if (billingOn === FLAT_MODE) {
+		            // ---- Flat rupee discount, applied PER UNIT ----
+		            // Per unit keeps it consistent with the percentage option,
+		            // where the % comes off the unit price and is then
+		            // multiplied by quantity.
+		            const flatRaw = document.getElementById("discountFlat").value;
+		            const flat    = parseFloat(flatRaw);
+
+		            if (!flatRaw || isNaN(flat)) {
+		                showNotification("Enter the discount amount in ₹", 'error');
+		                markFlatDiscountInvalid();
+		                return;
+		            }
+		            if (flat < 1) {
+		                showNotification("Discount must be at least ₹1", 'error');
+		                markFlatDiscountInvalid();
+		                return;
+		            }
+		            if (flat > basePrice) {
+		                showNotification(
+		                    "Discount ₹" + flat.toFixed(2) + " is more than the "
+		                    + appliedOn.toLowerCase() + " of ₹" + basePrice
+		                    + " for " + product.name + ". Item not added.", 'error');
+		                markFlatDiscountInvalid();
+		                return;
+		            }
+
+		            clearFlatDiscountWarning();
+		            // Round to paise so the line totals always add up exactly.
+		            finalPrice    = Math.round((basePrice - flat) * 100) / 100;
+		            discountLabel = "₹" + flat.toFixed(2);
+
 		        } else {
-		            basePrice = product.sellingPrice;
+		            // ---- Percentage discount (unchanged) ----
+		            if (!discountPercent) {
+		                showNotification("Please select discount and applied price type", 'error');
+		                return;
+		            }
+		            finalPrice    = basePrice - (basePrice * discountPercent / 100);
+		            discountLabel = String(discountPercent);
 		        }
-
-		        // Apply discount
-		        finalPrice = basePrice - (basePrice * discountPercent / 100);
 		    }
 			
-            const existingItem = currentBill.find(item => item.id === productId);
-            
+            // Merge into an existing line ONLY when it is priced identically.
+            //
+            // Matching on product id alone was wrong: the same saree billed as
+            // General, then Offer (%) 20, then Offer (₹) 200 all collapsed into
+            // one line and every unit silently took the price of whichever was
+            // added first. Billing type, Applied On and the discount all change
+            // the unit price, so all three are part of the identity of a line.
+            const existingItem = currentBill.find(item =>
+                   item.id          === productId
+                && item.billingType === billingOn
+                && item.applied     === ((billingOn === "Offer" || billingOn === FLAT_MODE) ? appliedOn : "Selling Price")
+                && String(item.discount) === String(discountLabel)
+                && Number(item.price)    === Number(finalPrice)
+            );
+
             if (existingItem) {
                 existingItem.quantity += quantity;
             } else {
@@ -1048,8 +1181,14 @@
                     id: product.productId,
                     name: product.name,
                     color: product.color,
-					applied: billingOn === "Offer" ? appliedOn : "Selling Price",
-					discount: billingOn === "Offer" ? discountPercent : '0',
+					applied: (billingOn === "Offer" || billingOn === FLAT_MODE) ? appliedOn : "Selling Price",
+					discount: discountLabel,
+					// Price this line was discounted FROM. Captured now because
+					// product prices change, and a reprint must show the figure
+					// that was actually used on the day.
+					basePrice: (billingOn === "Offer" || billingOn === FLAT_MODE)
+					           ? (appliedOn === "Actual Price" ? product.actualPrice : product.sellingPrice)
+					           : product.sellingPrice,
                     price: finalPrice,
                     quantity: quantity
                 });
@@ -1069,24 +1208,27 @@
             tbody.innerHTML = '';
             let total = 0;
             
-            currentBill.forEach(item => {
+            currentBill.forEach((item, index) => {
                 const row = tbody.insertRow();
                 const itemTotal = item.price * item.quantity;
                 total += itemTotal;
                 
+                // Column order: Product, Color, Base Price, Bill Type,
+                // Applied On, Discount, Unit Price, Quantity, Total, Action.
                 row.innerHTML = `
-					<td>${item.billingType}</td>
                     <td>${item.name}</td>
                     <td>${item.color}</td>
-					<td>${item.discount}%</td>
+                    <td>₹${item.basePrice != null ? item.basePrice : item.price}</td>
+					<td>${formatBillingType(item.billingType)}</td>
 					<td>${item.applied}</td>
+					<td>${formatDiscount(item.discount)}</td>
                     <td>₹${item.price}</td>
 					<td>${item.quantity}</td>
 					<td>₹${itemTotal}</td>
 					<td>
 						<i class="fa-solid fa-trash action-icon delete-icon"
-						       onclick="removeFromBill('${item.id}')"
-						       title="Delete Invoice"></i>
+						       onclick="removeFromBill(${index})"
+						       title="Remove this line"></i>
 					</td>
                 `;
             });
@@ -1094,16 +1236,18 @@
             document.getElementById('billTotal').textContent = `₹${total}`;
         }
 		
-		function removeFromBill(productId) {
+		// Takes the ROW INDEX, not a product id. The same product can now appear
+		// on several lines at different prices, so a product id no longer
+		// identifies one line — removing by id deleted whichever line happened to
+		// come first, not the one whose bin was clicked.
+		function removeFromBill(itemIndex) {
 
-		    const itemIndex = currentBill.findIndex(item => item.id === productId);
-
-		    if (itemIndex === -1) return;
+		    if (itemIndex == null || itemIndex < 0 || itemIndex >= currentBill.length) return;
 
 		    const item = currentBill[itemIndex];
 
 		    // Restore quantity back to inventory
-		    const product = products.find(p => p.productId === productId);
+		    const product = products.find(p => p.productId === item.id);
 		    if (product) {
 		        product.quantity += item.quantity;
 		    }
@@ -1167,7 +1311,8 @@
 		                description: item.name,
 		                billOn: item.billingType,
 		                color: item.color,
-		                discount: item.discount + "%",
+		                discount: formatDiscount(item.discount),
+		                basePrice: item.basePrice,
 		                appliedOn: item.applied,
 		                price: item.price,
 		                quantity: item.quantity
@@ -1491,6 +1636,284 @@
 		    input.value = '';
 		    input.focus();
 		}
+
+		// ===== CAMERA BARCODE SCANNING (Generate Bill) =====
+		// A third way to enter a Product Id, beside the hand scanner and typing.
+		// Labels are printed as CODE128 by JsBarcode, so that is the only format
+		// the reader looks for: faster, and fewer misreads.
+		//
+		// Uses html5-qrcode (it reads 1D barcodes too, despite the name). It uses
+		// the browser's built-in BarcodeDetector where there is one (Chrome on
+		// Android) and its own decoder elsewhere. Loaded on first use only, so
+		// the dashboard does not pay ~370 KB for a feature that may not be used.
+		//
+		// Browsers only allow the camera on HTTPS pages or on localhost.
+		const SCANNER_LIB_URL = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+
+		// The camera sees the same barcode on many frames in a row. A code is
+		// accepted again only after it has been OUT of view for this long, so
+		// holding a sticker up does not add it repeatedly. To bill a second unit
+		// of the same product: move it away, then scan again.
+		const CAMERA_SAME_CODE_GAP_MS = 2000;
+
+		let scannerLibPromise = null;
+		let cameraScanner     = null;   // Html5Qrcode instance while running
+		let cameraSession     = 0;      // bumped on open/close; stale async work checks it
+		let cameraList        = [];
+		let currentCameraId   = null;
+		let lastCameraCode    = '';
+		let lastCameraCodeAt  = 0;
+		let cameraAddedCount  = 0;
+		let cameraSwitching   = false;
+		let scanAudioCtx      = null;   // for the scan beep
+
+		function loadScannerLibrary() {
+		    if (window.Html5Qrcode) return Promise.resolve();
+		    if (!scannerLibPromise) {
+		        scannerLibPromise = new Promise((resolve, reject) => {
+		            const s = document.createElement('script');
+		            s.src = SCANNER_LIB_URL;
+		            s.async = true;
+		            s.onload = () => resolve();
+		            s.onerror = () => {
+		                scannerLibPromise = null;   // let the next open retry
+		                s.remove();
+		                reject(new Error('Scanner library failed to load'));
+		            };
+		            document.head.appendChild(s);
+		        });
+		    }
+		    return scannerLibPromise;
+		}
+
+		function setCameraStatus(text, kind) {
+		    const el = document.getElementById('cameraScanStatus');
+		    if (!el) return;
+		    el.textContent = text;            // textContent: a barcode is untrusted input
+		    el.className = 'camera-scan-status' + (kind ? ' ' + kind : '');
+		}
+
+		function isCameraModalOpen() {
+		    const m = document.getElementById('cameraScanModal');
+		    return !!m && m.style.display !== 'none';
+		}
+
+		async function openCameraScanner() {
+		    if (isCameraModalOpen()) return;
+
+		    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+		        showNotification('Camera scanning needs the app opened over HTTPS (or on localhost on this computer). '
+		            + 'Use the scanner or type the Product ID instead.', 'error');
+		        return;
+		    }
+
+		    // Browsers only let a page make sound once the user has tapped, so the
+		    // beep's audio context is created/resumed here, on the button press.
+		    try {
+		        const Ctx = window.AudioContext || window.webkitAudioContext;
+		        if (Ctx) {
+		            scanAudioCtx = scanAudioCtx || new Ctx();
+		            if (scanAudioCtx.state === 'suspended') scanAudioCtx.resume();
+		        }
+		    } catch (e) { /* sound is a nicety */ }
+
+		    const session = ++cameraSession;
+		    cameraAddedCount = 0;
+		    lastCameraCode   = '';
+		    lastCameraCodeAt = 0;
+		    document.getElementById('cameraScanCount').textContent = '';
+		    document.getElementById('cameraSwitchBtn').style.display = 'none';
+		    document.getElementById('cameraScanModal').style.display = 'flex';
+		    setCameraStatus('Starting camera…', '');
+
+		    try {
+		        await loadScannerLibrary();
+		    } catch (e) {
+		        if (session === cameraSession) {
+		            setCameraStatus('Could not load the scanner. Check the internet connection and try again.', 'err');
+		        }
+		        return;
+		    }
+		    if (session !== cameraSession) return;   // closed while loading
+
+		    // Prefer the back camera; a laptop with only a webcam still gets it.
+		    const ok = await startCameraStream(null, session);
+		    if (ok) loadCameraList(session);
+		}
+
+		// Starts the camera. deviceId null = "back camera if there is one".
+		async function startCameraStream(deviceId, session) {
+		    const scanner = new Html5Qrcode('cameraScanViewport', {
+		        formatsToSupport: [Html5QrcodeSupportedFormats.CODE_128],
+		        verbose: false
+		    });
+		    cameraScanner = scanner;
+
+		    const which = deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'environment' };
+		    try {
+		        await scanner.start(which, {
+		            fps: 15,
+		            // A wide, short box suits a 1D barcode. Only this area is decoded.
+		            qrbox: (vw, vh) => {
+		                const w = Math.max(160, Math.min(Math.floor(vw * 0.85), 440));
+		                const h = Math.max(70, Math.min(Math.floor(w * 0.42), Math.floor(vh * 0.8)));
+		                return { width: w, height: h };
+		            },
+		            // Ask for HD: thin CODE128 bars are often unreadable at the
+		            // browser's default 640x480.
+		            videoConstraints: Object.assign({ width: { ideal: 1280 }, height: { ideal: 720 } }, which)
+		        }, onCameraCode, () => { /* no barcode in this frame: normal */ });
+		    } catch (err) {
+		        if (cameraScanner === scanner) cameraScanner = null;
+		        try { scanner.clear(); } catch (e) { /* ignore */ }
+		        if (session === cameraSession) setCameraStatus(describeCameraError(err), 'err');
+		        return false;
+		    }
+
+		    if (session !== cameraSession) {          // closed while starting
+		        stopScanner(scanner);
+		        return false;
+		    }
+		    try { currentCameraId = scanner.getRunningTrackSettings().deviceId || deviceId; }
+		    catch (e) { currentCameraId = deviceId; }
+		    setCameraStatus('Point the camera at a barcode', '');
+		    return true;
+		}
+
+		function describeCameraError(err) {
+		    const msg = String((err && (err.name || err.message)) || err || '');
+		    if (/NotAllowed|Permission/i.test(msg)) {
+		        return 'Camera permission was blocked. Allow the camera for this site in the browser settings, then try again.';
+		    }
+		    if (/NotFound|not found|Overconstrained/i.test(msg)) {
+		        return 'No camera was found on this device.';
+		    }
+		    if (/NotReadable|TrackStart|in use|Could not start/i.test(msg)) {
+		        return 'The camera is busy in another app or tab. Close it and try again.';
+		    }
+		    return 'Could not start the camera. ' + msg;
+		}
+
+		// "Switch Camera" only appears when there is more than one camera.
+		async function loadCameraList(session) {
+		    try {
+		        const cams = await Html5Qrcode.getCameras();
+		        if (session !== cameraSession) return;
+		        cameraList = cams || [];
+		        document.getElementById('cameraSwitchBtn').style.display =
+		            cameraList.length > 1 ? '' : 'none';
+		    } catch (e) { /* switching is optional */ }
+		}
+
+		async function switchScanCamera() {
+		    if (cameraSwitching || cameraList.length < 2) return;
+		    cameraSwitching = true;
+		    const session = cameraSession;
+		    try {
+		        const idx  = cameraList.findIndex(c => c.id === currentCameraId);
+		        const next = cameraList[(idx + 1) % cameraList.length];
+		        setCameraStatus('Switching camera…', '');
+		        await stopScanner(cameraScanner);
+		        cameraScanner = null;
+		        if (session !== cameraSession) return;
+		        await startCameraStream(next.id, session);
+		    } finally {
+		        cameraSwitching = false;
+		    }
+		}
+
+		async function stopScanner(scanner) {
+		    if (!scanner) return;
+		    try { await scanner.stop(); } catch (e) { /* was not running */ }
+		    try { scanner.clear(); } catch (e) { /* ignore */ }
+		}
+
+		function closeCameraScanner() {
+		    cameraSession++;                         // cancels any start still in progress
+		    const scanner = cameraScanner;
+		    cameraScanner = null;
+		    stopScanner(scanner);                    // releases the camera (light goes off)
+		    const m = document.getElementById('cameraScanModal');
+		    if (m) m.style.display = 'none';
+		}
+
+		// Called by the library for every frame that contains a barcode.
+		function onCameraCode(decodedText) {
+		    const code = String(decodedText || '').trim();
+		    if (!code) return;
+
+		    const now = Date.now();
+		    const sameAsLast = code === lastCameraCode && (now - lastCameraCodeAt) < CAMERA_SAME_CODE_GAP_MS;
+		    lastCameraCode   = code;
+		    lastCameraCodeAt = now;                  // refreshed while it stays in view
+		    if (sameAsLast) return;
+
+		    // EXACT match only. Typed entries also fall back to a partial match,
+		    // but a camera misread could then quietly bill a different product.
+		    const q = code.toLowerCase();
+		    const product = products.find(p => (p.productId || '').toLowerCase() === q);
+
+		    if (!product) {
+		        setCameraStatus('No product with ID "' + code + '"', 'err');
+		        cameraFeedback(false);
+		        return;
+		    }
+		    if (product.quantity <= 0) {
+		        setCameraStatus('Out of stock: ' + product.name + ' (' + product.productId + ')', 'err');
+		        cameraFeedback(false);
+		        return;
+		    }
+
+		    // Same path as the hand scanner: select it, then the existing addToBill(),
+		    // so billing type, discount and stock checks all apply unchanged.
+		    document.getElementById('selectProduct').value = product.productId;
+		    const qtyEl = document.getElementById('productQuantity');
+		    if (!qtyEl.value || parseInt(qtyEl.value) < 1) qtyEl.value = 1;
+
+		    // addToBill() returns nothing either way, but on success it takes the
+		    // quantity off the product. Its own error toasts sit behind this
+		    // dialog, so report the outcome here.
+		    const stockBefore = product.quantity;
+		    addToBill();
+		    if (product.quantity < stockBefore) {
+		        cameraAddedCount += (stockBefore - product.quantity);
+		        setCameraStatus('Added: ' + product.name + ' (' + product.productId + ')', 'ok');
+		        document.getElementById('cameraScanCount').textContent =
+		            cameraAddedCount + (cameraAddedCount === 1 ? ' item' : ' items') + ' added in this scan session';
+		        cameraFeedback(true);
+		    } else {
+		        setCameraStatus('Not added: ' + product.name + '. Check Billing On / Discount / Quantity, then scan again.', 'err');
+		        cameraFeedback(false);
+		    }
+		}
+
+		// Beep + vibrate, so the counter can keep their eyes on the product.
+		function cameraFeedback(ok) {
+		    try { if (navigator.vibrate) navigator.vibrate(ok ? 80 : [60, 60, 60]); } catch (e) { /* ignore */ }
+		    try {
+		        const Ctx = window.AudioContext || window.webkitAudioContext;
+		        if (!Ctx) return;
+		        scanAudioCtx = scanAudioCtx || new Ctx();
+		        const osc  = scanAudioCtx.createOscillator();
+		        const gain = scanAudioCtx.createGain();
+		        osc.frequency.value = ok ? 1500 : 320;
+		        gain.gain.value = 0.08;
+		        osc.connect(gain);
+		        gain.connect(scanAudioCtx.destination);
+		        const t = scanAudioCtx.currentTime;
+		        osc.start(t);
+		        osc.stop(t + (ok ? 0.09 : 0.25));
+		    } catch (e) { /* sound is a nicety */ }
+		}
+
+		// Escape closes it; so does leaving the tab or locking the phone, so the
+		// camera is never left running in the background.
+		document.addEventListener('keydown', e => {
+		    if (e.key === 'Escape' && isCameraModalOpen()) closeCameraScanner();
+		});
+		document.addEventListener('visibilitychange', () => {
+		    if (document.hidden && isCameraModalOpen()) closeCameraScanner();
+		});
 
 		// Client-side filter for the Past Business table. Marks non-matching rows
 		// with data-filter-hidden="1"; pager decides which matches to show (first N).

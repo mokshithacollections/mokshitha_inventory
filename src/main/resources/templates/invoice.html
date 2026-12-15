@@ -347,7 +347,25 @@
         }
         .items-table tfoot td:last-child  {
             text-align: right;
-            font-size: 1.4em;
+            /* Was 1.4em. The Grand Total lives in the LAST column, so an
+               oversized figure here set the minimum width of the Total column
+               for every row above it — it was 147px (17% of the table) while
+               its own values needed barely 100px. Still clearly the biggest
+               number on the bill, just no longer stretching the column. */
+            font-size: 1.15em;
+        }
+
+        /* Shrink the Total column to its content. In an auto-layout table,
+           width:1% + nowrap is the reliable way to say "no wider than needed".
+           The padding is trimmed too — the default 10px/16px either side was
+           adding ~26px of empty space to a column holding 8 characters. */
+        .items-table thead th:last-child,
+        .items-table tbody td:last-child,
+        .items-table tfoot td:last-child {
+            width: 1%;
+            white-space: nowrap;
+            padding-left: 6px;
+            padding-right: 12px;
         }
 
         /* ====================== NO RETURN BANNER ====================== */
@@ -566,7 +584,7 @@
             .items-table thead th { font-size: 0.6em !important; padding: 8px 6px !important; }
             .items-table tbody td { font-size: 0.8em !important; padding: 7px 6px !important; }
             .items-table tfoot td { padding: 8px 10px !important; font-size: 0.95em !important; }
-            .items-table tfoot td:last-child  { font-size: 1.2em !important; }
+            .items-table tfoot td:last-child  { font-size: 1.05em !important; }
 
             .no-return-banner {
                 margin: 12px 0 16px !important;
@@ -706,11 +724,12 @@
                     <thead>
                         <tr>
                             <th>Item</th>
-                            <th>Bill</th>
                             <th>Color</th>
-                            <th>Discount</th>
+                            <th>Base&nbsp;Price</th>
+                            <th>Bill</th>
                             <th>Applied&nbsp;On</th>
-                            <th>Price</th>
+                            <th>Discount</th>
+                            <th>Unit&nbsp;Price</th>
                             <th>Qty</th>
                             <th>Total</th>
                         </tr>
@@ -718,10 +737,15 @@
                     <tbody>
                         <tr th:each="item : ${invoice.items}">
                             <td th:text="${item.description}"></td>
-                            <td th:text="${item.billOn}"></td>
                             <td th:text="${item.color}"></td>
-                            <td th:text="${item.discount}"></td>
+                            <!-- displayBasePrice falls back to reconstructing the figure
+                                 for bills written before base_price existed. -->
+                            <td th:text="'₹' + ${item.displayBasePrice}"></td>
+                            <!-- Percentage offers are stored as plain "Offer"; shown as
+                                 "Offer (%)" so reprints of older bills match new ones. -->
+                            <td th:text="${item.billOn == 'Offer' ? 'Offer (%)' : item.billOn}"></td>
                             <td th:text="${item.appliedOn}"></td>
+                            <td th:text="${item.discount}"></td>
                             <td th:text="'₹' + ${item.price}"></td>
                             <td th:text="${item.quantity}"></td>
                             <td th:text="'₹' + ${item.totalPrice}"></td>
@@ -729,7 +753,8 @@
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td colspan="7">Grand Total</td>
+                            <!-- 9 columns now, so the label spans 8. -->
+                            <td colspan="8">Grand Total</td>
                             <td th:text="'₹' + ${invoice.totalAmount}"></td>
                         </tr>
                     </tfoot>
