@@ -304,6 +304,7 @@
 		    flex: 1 1 auto; min-width: 0;
 		    font-size: calc(var(--u) * 3.1); font-weight: 700; line-height: 1;
 		    letter-spacing: calc(var(--u) * 0.05);
+		    text-transform: uppercase;
 		    text-align: left;
 		    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 		}
@@ -355,12 +356,17 @@
 		    background: #000; color: #fff;
 		    border-radius: calc(var(--u) * 1.6);
 		}
+		/* Name and colour are separate spans so that, if a long name still does
+		   not fit after shrinking, the NAME gets the "…" and the colour stays. */
 		.mcs-name {
-		    display: block; min-width: 0; max-width: 100%;
+		    display: flex; min-width: 0; max-width: 100%;
 		    font-size: calc(var(--u) * 2.6); font-weight: 700; line-height: 1.1;
 		    letter-spacing: calc(var(--u) * 0.05);
-		    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+		    text-transform: uppercase;
+		    white-space: nowrap;
 		}
+		.mcs-pname  { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+		.mcs-pcolor { flex: 0 0 auto; white-space: pre; }
 		/* Slanted strike-through, as on the design, rather than a flat line-through. */
 		.mcs-strike { position: relative; display: inline-block; }
 		.mcs-strike::after {
@@ -388,7 +394,8 @@
 		function stickerHtml(id, name, color, actual, selling, brand) {
 		    const esc = s => String(s == null ? '' : s)
 		        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-		    const title = (name || '').trim() + (color ? ' (' + color + ')' : '');
+		    const pname  = esc((name || '').trim());
+		    const pcolor = color ? '<span class="mcs-pcolor"> (' + esc(color) + ')</span>' : '';
 		    return `
 		        <div class="mcs-sticker">
 		            <div class="mcs-head">
@@ -409,7 +416,7 @@
 		                    <div class="mcs-amt mcs-selling">${stickerPrice(selling)}</div>
 		                </div>
 		            </div>
-		            <div class="mcs-name-bar"><span class="mcs-name">${esc(title)}</span></div>
+		            <div class="mcs-name-bar"><span class="mcs-name"><span class="mcs-pname">${pname}</span>${pcolor}</span></div>
 		        </div>`;
 		}
 
@@ -424,13 +431,15 @@
 		}
 
 		// Long product names (and brand names) shrink to fit their line, down
-		// to 65%, before falling back to an ellipsis.
+		// to 65%, before falling back to an ellipsis. For the product line the
+		// part that overflows is the name span (.mcs-pname), not its container.
 		function fitStickerNames(root) {
 		    root.querySelectorAll('.mcs-name, .mcs-brand').forEach(function (el) {
+		        var box = el.querySelector('.mcs-pname') || el;
 		        el.style.fontSize = '';
 		        var px = parseFloat(getComputedStyle(el).fontSize);
 		        var min = px * 0.65;
-		        while (el.scrollWidth > el.clientWidth + 0.5 && px > min) {
+		        while (box.scrollWidth > box.clientWidth + 0.5 && px > min) {
 		            px *= 0.95;
 		            el.style.fontSize = px + 'px';
 		        }
